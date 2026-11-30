@@ -1,0 +1,75 @@
+# Follows each ClipDrop release: when clipdrop-releases has a newer version, writes the cask's version and both
+# SHA-256s (from GitHub's digests), installs it on both kinds of Mac (test.yml), and only then commits it to main.
+name: Update
+
+on:
+  schedule:
+    - cron: "40 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.cask.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cask
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, re, urllib.request
+          request = urllib.request.Request("https://api.github.com/repos/FrankRight/clipdrop-releases/releases/latest",
+                                           headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"})
+          release = json.load(urllib.request.urlopen(request, timeout=30))
+          version = release["tag_name"].lstrip("v")
+          digests = {asset["name"]: (asset.get("digest") or "").removeprefix("sha256:") for asset in release["assets"]}
+          arm, intel = (digests.get(f"ClipDrop-{version}-macOS-{arch}.dmg") for arch in ("arm64", "x86_64"))
+          path = "Casks/clipdrop.rb"
+          text = open(path).read()
+          if not (arm and intel):
+              print(f"{version} has no Mac builds with checksums yet")
+              raise SystemExit
+          new = re.sub(r'version "[^"]+"', f'version "{version}"', text, count=1)
+          new = re.sub(r'sha256 arm:\s+"[0-9a-f]{64}"', f'sha256 arm:   "{arm}"', new, count=1)
+          new = re.sub(r'intel: "[0-9a-f]{64}"', f'intel: "{intel}"', new, count=1)
+          if new == text:
+              print(f"Already {version}")
+              raise SystemExit
+          os.makedirs("new", exist_ok=True)
+          open("new/clipdrop.rb", "w").write(new)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"version={version}\n")
+          print(f"Updating to {version}")
+      - if: steps.cask.outputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cask
+          path: new/clipdrop.rb
+
+  test:
+    needs: check
+    if: needs.check.outputs.version != ''
+    uses: ./.github/workflows/test.yml
+    with:
+      cask-artifact: cask
+
+  publish:
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cask
+          path: Casks
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "ClipDrop ${{ needs.check.outputs.version }}"
+          git push
