@@ -17,18 +17,18 @@ cask "clipdrop" do
   end
 
   auto_updates true
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   app "ClipDrop.app"
+
+  zap trash: [
+    "~/Library/Application Support/ClipDrop",
+    "~/Library/Preferences/com.clipdrop.app.plist",
+  ]
 
   caveats <<~EOS
     ClipDrop isn't notarized by Apple yet, so macOS asks the first time it opens. On macOS 15 and later,
     open ClipDrop, then click Open Anyway in System Settings > Privacy & Security. On earlier versions,
     right-click ClipDrop in Applications, choose Open, then Open again.
   EOS
-
-  zap trash: [
-    "~/Library/Application Support/ClipDrop",
-    "~/Library/Preferences/com.clipdrop.app.plist",
-  ]
 end
