@@ -1,0 +1,45 @@
+# Installs the ClipDrop cask with Homebrew on both kinds of Mac and checks the installed app runs with everything it
+# needs (ClipDrop --check: its player, FFmpeg, ffprobe, Deno and yt-dlp). update.yml calls it with a new cask to try.
+name: Test
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      cask-artifact:
+        description: An artifact holding a clipdrop.rb to test instead of the one in Casks/
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel] # Apple silicon, Intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: inputs.cask-artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.cask-artifact }}
+          path: Casks
+      - name: Style
+        run: brew style Casks/clipdrop.rb
+      - name: Install from a local tap
+        run: |
+          brew tap-new --no-git local/test
+          mkdir -p "$(brew --repository local/test)/Casks"
+          cp Casks/clipdrop.rb "$(brew --repository local/test)/Casks/"
+          brew install --cask local/test/clipdrop
+      - name: Check the installed app
+        run: |
+          app=/Applications/ClipDrop.app
+          xattr -dr com.apple.quarantine "$app" || true # Not notarised yet: the test skips the first-open prompt.
+          "$app/Contents/MacOS/ClipDrop" --check "$RUNNER_TEMP/check.json"
+          cat "$RUNNER_TEMP/check.json"
