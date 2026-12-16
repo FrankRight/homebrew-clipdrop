@@ -1,9 +1,9 @@
 cask "clipdrop" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "3.0.0"
-  sha256 arm:   "32df467d4833708b0567584a5d9931fd743b96f79c16d25b8a2ac26046f11de6",
-         intel: "11d8ca1f782cda19f53b976389d0e5b95d9b98709300625ffc696d8772825d2e"
+  version "3.1.0"
+  sha256 arm:   "1ef6d066a272f60c630b140b74f58ce859fbff832fa473b16e654b361756e1a6",
+         intel: "eef7890273afe4e543efbf5f7df1a15817acc63bf3c305c239d935828dfbdfa0"
 
   url "https://github.com/FrankRight/clipdrop-releases/releases/download/v#{version}/ClipDrop-#{version}-macOS-#{arch}.dmg",
       verified: "github.com/FrankRight/clipdrop-releases/"
